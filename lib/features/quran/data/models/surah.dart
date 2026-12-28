@@ -1,14 +1,13 @@
-import '../surah_arabic_names.dart';
-
 class Surah {
   final int number;
   final String nameArabic;
   final String nameLatin;
   final int numberOfAyahs;
+
+  /// Arti nama surah dalam bahasa Indonesia. Kosong bila API mengirimnya
+  /// dalam bahasa lain.
   final String translation;
   final String revelation;
-  final String description;
-  final String? audioUrl;
 
   const Surah({
     required this.number,
@@ -17,24 +16,26 @@ class Surah {
     required this.numberOfAyahs,
     required this.translation,
     required this.revelation,
-    required this.description,
-    this.audioUrl,
   });
 
+  /// Satu item `chapters` dari Quran Foundation.
   factory Surah.fromJson(Map<String, dynamic> json) {
-    final number = (json['number'] as num).toInt();
+    final translated = json['translated_name'];
+    final isIndonesian =
+        translated is Map &&
+        translated['language_name']?.toString().toLowerCase() == 'indonesian';
 
     return Surah(
-      number: number,
-      nameArabic: number >= 1 && number <= surahArabicNames.length
-          ? surahArabicNames[number - 1]
-          : '',
-      nameLatin: json['name_latin']?.toString() ?? '',
-      numberOfAyahs: (json['number_of_ayahs'] as num?)?.toInt() ?? 0,
-      translation: json['translation']?.toString() ?? '',
-      revelation: json['revelation']?.toString() ?? '',
-      description: json['description']?.toString() ?? '',
-      audioUrl: json['audio_url']?.toString(),
+      number: (json['id'] as num).toInt(),
+      nameArabic: json['name_arabic']?.toString() ?? '',
+      nameLatin: json['name_simple']?.toString() ?? '',
+      numberOfAyahs: (json['verses_count'] as num?)?.toInt() ?? 0,
+      translation: isIndonesian ? translated['name']?.toString() ?? '' : '',
+      revelation: switch (json['revelation_place']) {
+        'makkah' => 'Makkiyah',
+        'madinah' => 'Madaniyah',
+        _ => '',
+      },
     );
   }
 }

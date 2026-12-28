@@ -56,12 +56,13 @@ void main() {
 
   test('mengambil ulang bila kota sudah berganti hari', () async {
     final api = FakeApi(
-      (uri) => ok(scheduleData(uri.pathSegments.last, province: 'PAPUA')),
+      (uri) =>
+          myQuranOk(scheduleData(uri.pathSegments.last, province: 'PAPUA')),
     );
 
     // 23:00 WIB tanggal 28 = 01:00 WIT tanggal 29.
     final schedule = await PrayerRepository(
-      api.client,
+      api.myQuran,
     ).getSchedule('x', DateTime.utc(2026, 12, 28, 16));
 
     expect(schedule.date, '2026-12-29');

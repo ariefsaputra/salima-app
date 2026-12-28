@@ -4,18 +4,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api_config.dart';
 import 'api_exception.dart';
 
-final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
+/// Data Al-Qur'an.
+final salimaApiProvider = Provider<ApiClient>(
+  (ref) => ApiClient(baseUrl: ApiConfig.salimaBaseUrl, successKey: 'success'),
+);
 
-/// Satu-satunya pintu ke MyQuran API V3.
+/// Jadwal salat.
+final myQuranApiProvider = Provider<ApiClient>(
+  (ref) => ApiClient(baseUrl: ApiConfig.myQuranBaseUrl, successKey: 'status'),
+);
+
+/// Klien untuk API berformat `{<successKey>: true, "data": ...}`.
 class ApiClient {
   final Dio dio;
 
-  ApiClient({Dio? dio})
+  /// Field bernilai true pada respons yang berhasil.
+  final String successKey;
+
+  ApiClient({required String baseUrl, required this.successKey, Dio? dio})
     : dio =
           dio ??
           Dio(
             BaseOptions(
-              baseUrl: ApiConfig.baseUrl,
+              baseUrl: baseUrl,
               connectTimeout: ApiConfig.connectTimeout,
               receiveTimeout: ApiConfig.receiveTimeout,
               headers: {'Accept': 'application/json'},
@@ -39,7 +50,7 @@ class ApiClient {
       final errorBody = error.response?.data;
       final message = errorBody is Map ? errorBody['message'] : null;
       throw ApiException(
-        message?.toString() ?? 'Tidak dapat terhubung ke server MyQuran.',
+        message?.toString() ?? 'Tidak dapat terhubung ke server.',
       );
     }
 
@@ -47,7 +58,7 @@ class ApiClient {
       throw const ApiException('Format respons API tidak valid.');
     }
 
-    if (body['status'] != true) {
+    if (body[successKey] != true) {
       throw ApiException(
         body['message']?.toString() ?? 'Permintaan ke API gagal.',
       );

@@ -9,7 +9,7 @@ import '../../data/repositories/prayer_repository.dart';
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 final prayerRepositoryProvider = Provider<PrayerRepository>((ref) {
-  return PrayerRepository(ref.watch(apiClientProvider));
+  return PrayerRepository(ref.watch(myQuranApiProvider));
 });
 
 final cityListProvider = FutureProvider<List<City>>((ref) {

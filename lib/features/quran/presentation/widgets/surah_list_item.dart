@@ -34,7 +34,10 @@ class SurahListItem extends StatelessWidget {
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    '${surah.translation} · ${surah.numberOfAyahs} Ayat',
+                    [
+                      if (surah.translation.isNotEmpty) surah.translation,
+                      '${surah.numberOfAyahs} Ayat',
+                    ].join(' · '),
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,

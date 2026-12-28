@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:salima/core/network/api_client.dart';
-import 'package:salima/core/network/api_config.dart';
 
 typedef Handler = ({int status, Object? body}) Function(Uri uri);
 
@@ -14,10 +13,13 @@ class FakeApi implements HttpClientAdapter {
 
   FakeApi(this.handler);
 
-  ApiClient get client {
-    final dio = Dio(BaseOptions(baseUrl: ApiConfig.baseUrl));
+  ApiClient get salima => _client('https://salima.test/api/v1', 'success');
+  ApiClient get myQuran => _client('https://myquran.test/v3', 'status');
+
+  ApiClient _client(String baseUrl, String successKey) {
+    final dio = Dio(BaseOptions(baseUrl: baseUrl));
     dio.httpClientAdapter = this;
-    return ApiClient(dio: dio);
+    return ApiClient(baseUrl: baseUrl, successKey: successKey, dio: dio);
   }
 
   @override
@@ -41,8 +43,23 @@ class FakeApi implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-({int status, Object? body}) ok(Object? data) =>
+({int status, Object? body}) myQuranOk(Object? data) =>
     (status: 200, body: {'status': true, 'data': data});
+
+({int status, Object? body}) salimaOk(Object? data) =>
+    (status: 200, body: {'success': true, 'data': data});
+
+Map<String, dynamic> verseData(int number, {String? translation}) => {
+  'verse_number': number,
+  // Sengaja tidak berurutan.
+  'words': [
+    {'position': 2, 'char_type_name': 'end', 'text_qpc_hafs': '١'},
+    {'position': 1, 'char_type_name': 'word', 'text_qpc_hafs': 'الٓمٓ'},
+  ],
+  'translations': [
+    {'resource_id': 33, 'text': translation ?? 'Arti ayat $number'},
+  ],
+};
 
 Map<String, dynamic> scheduleData(
   String date, {

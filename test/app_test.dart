@@ -17,21 +17,21 @@ final _savedCity = {'salima_prayer_city': jsonEncode(_city)};
 ({int status, Object? body}) _respond(Uri uri) {
   final path = uri.path;
   if (path.endsWith('/kabkota/semua')) {
-    return ok([
+    return myQuranOk([
       _city,
       {'id': 'jkt', 'lokasi': 'KOTA JAKARTA'},
     ]);
   }
   if (path.contains('/sholat/jadwal/')) {
-    return ok(scheduleData(uri.pathSegments.last));
+    return myQuranOk(scheduleData(uri.pathSegments.last));
   }
 
   final page = int.parse(uri.queryParameters['page']!);
-  return ok({
-    'number_of_ayahs': 286,
-    'ayahs': [
+  return salimaOk({
+    'pagination': {'total_records': 286},
+    'verses': [
       for (var n = (page - 1) * 20 + 1; n <= page * 20 && n <= 286; n++)
-        {'ayah_number': n, 'arab': 'الٓمٓ', 'translation': 'Arti ayat $n'},
+        verseData(n),
     ],
   });
 }
@@ -45,7 +45,8 @@ Future<void> _pumpApp(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        apiClientProvider.overrideWithValue(api.client),
+        myQuranApiProvider.overrideWithValue(api.myQuran),
+        salimaApiProvider.overrideWithValue(api.salima),
         clockProvider.overrideWithValue(
           clock ?? () => DateTime.utc(2026, 12, 28, 5),
         ),
@@ -121,7 +122,7 @@ void main() {
   testWidgets('waktu salat yang kosong tidak membuat crash', (tester) async {
     SharedPreferences.setMockInitialValues(_savedCity);
     final api = FakeApi(
-      (uri) => ok(scheduleData(uri.pathSegments.last, subuh: null)),
+      (uri) => myQuranOk(scheduleData(uri.pathSegments.last, subuh: null)),
     );
     await _pumpApp(tester, api);
     expect(find.text('--:--'), findsOneWidget);
@@ -144,6 +145,7 @@ void main() {
 
     await tester.tap(find.text('Al-Baqarah'));
     await _settle(tester);
+    expect(api.requests.last.path, '/api/v1/quran/verses/by-chapter/2');
     expect(api.requests.last.queryParameters['page'], '13');
     expect(find.text('Ayat 255').hitTestable(), findsOneWidget);
     expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);

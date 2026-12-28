@@ -6,7 +6,7 @@ import '../../data/models/surah_page.dart';
 import '../../data/repositories/quran_repository.dart';
 
 final quranRepositoryProvider = Provider<QuranRepository>((ref) {
-  return QuranRepository(ref.watch(apiClientProvider));
+  return QuranRepository(ref.watch(salimaApiProvider));
 });
 
 final surahListProvider = FutureProvider<List<Surah>>((ref) {

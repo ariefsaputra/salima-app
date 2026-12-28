@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_typography.dart';
 import '../../data/models/quran_ayah.dart';
 import '../../data/models/surah_page.dart';
 import '../../data/repositories/quran_repository.dart';
@@ -190,7 +189,7 @@ class _AyahTile extends StatelessWidget {
             ayah.arabic,
             textDirection: TextDirection.rtl,
             style: const TextStyle(
-              fontFamily: AppTypography.arabicFont,
+              fontFamily: 'UthmanicHafs',
               fontSize: 26,
               height: 2,
               color: AppColors.textPrimary,
