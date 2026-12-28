@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/splash/splash_screen.dart';
-import 'features/quran/presentation/screens/qcf_test_screen.dart';
 
 void main() {
   runApp(
-    const ProviderScope(
-      child: SalimaApp(),
+    ProviderScope(
+      // Riverpod mencoba ulang otomatis hingga 10 kali dan menahan pesan error
+      // selama itu. Semua layar sudah punya tombol "Coba lagi".
+      retry: (retryCount, error) => null,
+      child: const SalimaApp(),
     ),
   );
 }
@@ -21,8 +23,7 @@ class SalimaApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      // home: const SplashScreen(),
-      home: const QcfTestScreen(),
+      home: const SplashScreen(),
     );
   }
 }

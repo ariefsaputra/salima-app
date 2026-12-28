@@ -1,125 +1,46 @@
-
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-
+import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_exception.dart';
+import '../models/quran_ayah.dart';
 import '../models/surah.dart';
+import '../models/surah_page.dart';
 
 class QuranRepository {
-  final Dio dio;
+  static const int ayahsPerPage = 20;
 
-  QuranRepository(this.dio);
+  final ApiClient _api;
 
-  /// Mengambil seluruh daftar surah dari MyQuran API V3.
-  /// Endpoint: GET /quran
+  QuranRepository(this._api);
+
   Future<List<Surah>> getSurahs() async {
-    try {
-      final response = await dio.get('/quran');
-
-      if (response.data is! Map) {
-        throw const FormatException(
-          'Format respons API tidak valid.',
-        );
-      }
-
-      final json = Map<String, dynamic>.from(
-        response.data as Map,
-      );
-
-      if (json['status'] != true) {
-        throw Exception(
-          json['message']?.toString() ??
-              'Gagal mengambil daftar surah.',
-        );
-      }
-
-      if (json['data'] is! List) {
-        throw const FormatException(
-          'Data daftar surah tidak ditemukan.',
-        );
-      }
-
-      final data = json['data'] as List;
-
-      if (data.isNotEmpty) {
-        debugPrint('========== RAW SURAH API ==========');
-        debugPrint(data.first.toString());
-        debugPrint('===================================');
-      }
-
-      final surahs = data.map((item) {
-        if (item is! Map) {
-          throw const FormatException(
-            'Format item surah tidak valid.',
-          );
-        }
-
-        return Surah.fromJson(
-          Map<String, dynamic>.from(item),
-        );
-      }).toList();
-
-      if (surahs.isEmpty) {
-        throw Exception('Daftar surah kosong.');
-      }
-
-      debugPrint('========== MYQURAN API ==========');
-      debugPrint('Total surah : ${surahs.length}');
-      debugPrint('Nama Arab   : ${surahs.first.name}');
-      debugPrint('Nama Latin  : ${surahs.first.nameLatin}');
-      debugPrint('=================================');
-
-      return surahs;
-    } on DioException catch (error) {
-      debugPrint('Dio Error: ${error.message}');
-      debugPrint('Response: ${error.response?.data}');
-
-      throw Exception(
-        error.response?.data is Map
-            ? (error.response?.data['message']?.toString() ??
-            'Server MyQuran tidak dapat diakses.')
-            : (error.message ??
-            'Tidak dapat terhubung ke server MyQuran.'),
-      );
-    } on FormatException catch (error) {
-      throw Exception(
-        'Format data MyQuran tidak sesuai: ${error.message}',
-      );
+    final data = await _api.getData<List<dynamic>>('/quran');
+    if (data.isEmpty) {
+      throw const ApiException('Daftar surah kosong.');
     }
+
+    return [
+      for (final item in data)
+        Surah.fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
   }
 
-  /// Pengujian endpoint detail surah.
-  /// Endpoint: GET /quran/1
-  Future<void> testSurahDetail() async {
-    try {
-      final response = await dio.get('/quran/1');
+  /// [page] dimulai dari 1, berisi [ayahsPerPage] ayat.
+  Future<SurahPage> getAyahs(int surahNumber, int page) async {
+    final data = await _api.getData<Map<String, dynamic>>(
+      '/quran/$surahNumber',
+      queryParameters: {'page': page, 'limit': ayahsPerPage},
+    );
 
-      if (response.data is! Map) {
-        throw const FormatException(
-          'Format respons detail surah tidak valid.',
-        );
-      }
-
-      final json = Map<String, dynamic>.from(
-        response.data as Map,
-      );
-
-      debugPrint('======= DETAIL SURAH API =======');
-      debugPrint('Status     : ${json['status']}');
-
-      if (json['data'] is Map) {
-        final data = Map<String, dynamic>.from(
-          json['data'] as Map,
-        );
-
-        debugPrint('Name       : ${data['name']}');
-        debugPrint('Name Latin : ${data['name_latin']}');
-        debugPrint('================================');
-      } else {
-        debugPrint('Data detail tidak ditemukan.');
-      }
-    } catch (error) {
-      debugPrint('Gagal test detail surah: $error');
-      rethrow;
+    final ayahs = data['ayahs'];
+    if (ayahs is! List || ayahs.isEmpty) {
+      throw const ApiException('Data ayat tidak ditemukan.');
     }
+
+    return SurahPage(
+      numberOfAyahs: (data['number_of_ayahs'] as num).toInt(),
+      ayahs: [
+        for (final item in ayahs)
+          QuranAyah.fromJson(Map<String, dynamic>.from(item as Map)),
+      ],
+    );
   }
 }

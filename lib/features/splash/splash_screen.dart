@@ -1,29 +1,24 @@
-
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../home/presentation/home_screen.dart';
+import '../prayer/presentation/providers/prayer_provider.dart';
+import '../quran/presentation/providers/last_read_provider.dart';
 
 import 'widgets/splash_logo.dart';
-import 'widgets/initialization_card.dart';
-import 'widgets/splash_progress.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
+class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
-
-  int _currentStep = 0;
-  double _progress = 0;
 
   @override
   void initState() {
@@ -31,7 +26,7 @@ class _SplashScreenState extends State<SplashScreen>
 
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 600),
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -39,34 +34,25 @@ class _SplashScreenState extends State<SplashScreen>
       curve: Curves.easeInOut,
     );
 
-    _animationController.forward();
-
     _initializeApp();
   }
 
+  /// Memuat data lokal selama animasi logo, agar beranda langsung terisi.
   Future<void> _initializeApp() async {
-    // Simulasi initialization lokal.
-    // Server integration akan ditambahkan kemudian.
+    final animation = _animationController.forward().orCancel;
 
-    for (int step = 0; step < 4; step++) {
-      await Future.delayed(
-        const Duration(milliseconds: 650),
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        _currentStep = step + 1;
-        _progress = (step + 1) / 4;
-      });
+    try {
+      await Future.wait([
+        animation,
+        ref.read(selectedCityProvider.future),
+        ref.read(lastReadProvider.future),
+      ]);
+    } catch (error) {
+      // Beranda menampilkan pesan dan tombol coba lagi untuk tiap bagian.
+      debugPrint('Gagal memuat data awal: $error');
     }
 
-    await Future.delayed(
-      const Duration(milliseconds: 400),
-    );
-
     if (!mounted) return;
-
     _navigateToHome();
   }
 
@@ -76,16 +62,8 @@ class _SplashScreenState extends State<SplashScreen>
         pageBuilder: (_, animation, secondaryAnimation) {
           return const HomeScreen();
         },
-        transitionsBuilder: (
-            context,
-            animation,
-            secondaryAnimation,
-            child,
-            ) {
-          return FadeTransition(
-            opacity: animation,
-            child: child,
-          );
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(opacity: animation, child: child);
         },
         transitionDuration: const Duration(milliseconds: 500),
       ),
@@ -104,17 +82,9 @@ class _SplashScreenState extends State<SplashScreen>
       backgroundColor: AppColors.warmIvory,
       body: Stack(
         children: [
-          Positioned(
-            top: -100,
-            right: -100,
-            child: _buildDecoration(260),
-          ),
+          Positioned(top: -100, right: -100, child: _buildDecoration(260)),
 
-          Positioned(
-            bottom: -150,
-            left: -100,
-            child: _buildDecoration(300),
-          ),
+          Positioned(bottom: -150, left: -100, child: _buildDecoration(300)),
 
           SafeArea(
             child: FadeTransition(
@@ -137,18 +107,6 @@ class _SplashScreenState extends State<SplashScreen>
                             const SizedBox(height: 24),
 
                             const SplashLogo(),
-
-                            const SizedBox(height: 42),
-
-                            InitializationCard(
-                              currentStep: _currentStep,
-                            ),
-
-                            const SizedBox(height: 28),
-
-                            SplashProgress(
-                              progress: _progress,
-                            ),
 
                             const SizedBox(height: 36),
 

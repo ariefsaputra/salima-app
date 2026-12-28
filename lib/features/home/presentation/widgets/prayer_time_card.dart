@@ -1,27 +1,25 @@
-
 import 'dart:async';
-// import 'dart:ui';
+
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/app_colors.dart';
-
-class PrayerTimeEntry {
-  final String name;
-  final String time;
-
-  const PrayerTimeEntry({
-    required this.name,
-    required this.time,
-  });
-}
+import '../../../prayer/data/models/prayer_schedule.dart';
 
 class PrayerTimeCard extends StatefulWidget {
-  final List<PrayerTimeEntry> schedule;
-  final bool isPreview;
+  final PrayerSchedule schedule;
+  final DateTime Function() clock;
+
+  /// Dipanggil sekali saat tanggal di kota sudah melewati tanggal jadwal,
+  /// termasuk ketika aplikasi dibuka kembali keesokan harinya.
+  final VoidCallback onDateChanged;
+  final VoidCallback onChangeCity;
 
   const PrayerTimeCard({
     super.key,
     required this.schedule,
-    this.isPreview = false,
+    required this.onDateChanged,
+    required this.onChangeCity,
+    this.clock = DateTime.now,
   });
 
   @override
@@ -30,22 +28,24 @@ class PrayerTimeCard extends StatefulWidget {
 
 class _PrayerTimeCardState extends State<PrayerTimeCard> {
   Timer? _timer;
-  DateTime _now = DateTime.now();
+  late DateTime _now = widget.clock();
+  PrayerSchedule? _expiredSchedule;
 
   @override
   void initState() {
     super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
 
-    _timer = Timer.periodic(
-      const Duration(seconds: 1),
-          (_) {
-        if (mounted) {
-          setState(() {
-            _now = DateTime.now();
-          });
-        }
-      },
-    );
+  void _tick() {
+    setState(() => _now = widget.clock());
+
+    final schedule = widget.schedule;
+    if (schedule.cityDateAt(_now) != schedule.date &&
+        !identical(_expiredSchedule, schedule)) {
+      _expiredSchedule = schedule;
+      widget.onDateChanged();
+    }
   }
 
   @override
@@ -54,87 +54,22 @@ class _PrayerTimeCardState extends State<PrayerTimeCard> {
     super.dispose();
   }
 
-  DateTime _getPrayerDate(
-      PrayerTimeEntry prayer, {
-        bool tomorrow = false,
-      }) {
-    final parts = prayer.time.split(':');
+  String _formatCountdown(Duration? remaining) {
+    if (remaining == null) return '--:--:--';
 
-    return DateTime(
-      _now.year,
-      _now.month,
-      _now.day + (tomorrow ? 1 : 0),
-      int.parse(parts[0]),
-      int.parse(parts[1]),
-    );
-  }
-
-  DateTime? _getNextPrayerTime() {
-    if (widget.schedule.isEmpty) return null;
-
-    for (final prayer in widget.schedule) {
-      final prayerDate = _getPrayerDate(prayer);
-
-      if (prayerDate.isAfter(_now)) {
-        return prayerDate;
-      }
-    }
-
-    // Semua waktu salat hari ini sudah lewat.
-    // Waktu berikutnya adalah Subuh besok.
-    return _getPrayerDate(
-      widget.schedule.first,
-      tomorrow: true,
-    );
-  }
-
-  PrayerTimeEntry? _getNextPrayer() {
-    if (widget.schedule.isEmpty) return null;
-
-    for (final prayer in widget.schedule) {
-      if (_getPrayerDate(prayer).isAfter(_now)) {
-        return prayer;
-      }
-    }
-
-    return widget.schedule.first;
-  }
-
-  String _formatCountdown() {
-    final nextTime = _getNextPrayerTime();
-
-    if (nextTime == null) return '--:--:--';
-
-    final difference = nextTime.difference(_now);
-
-    final hours = difference.inHours;
-    final minutes = difference.inMinutes.remainder(60);
-    final seconds = difference.inSeconds.remainder(60);
-
+    String pad(int value) => value.toString().padLeft(2, '0');
     return [
-      hours.toString().padLeft(2, '0'),
-      minutes.toString().padLeft(2, '0'),
-      seconds.toString().padLeft(2, '0'),
+      pad(remaining.inHours),
+      pad(remaining.inMinutes.remainder(60)),
+      pad(remaining.inSeconds.remainder(60)),
     ].join(':');
-  }
-
-  String _getNextPrayerLabel() {
-    final nextPrayer = _getNextPrayer();
-
-    if (nextPrayer == null) return 'Belum tersedia';
-
-    return nextPrayer.name;
-  }
-
-  String _getNextPrayerSchedule() {
-    final nextPrayer = _getNextPrayer();
-
-    return nextPrayer?.time ?? '--:--';
   }
 
   @override
   Widget build(BuildContext context) {
-    final nextPrayer = _getNextPrayer();
+    final schedule = widget.schedule;
+    final next = schedule.nextPrayerAt(_now);
+    final nextPrayer = next?.entry;
 
     return Container(
       width: double.infinity,
@@ -175,7 +110,34 @@ class _PrayerTimeCardState extends State<PrayerTimeCard> {
             ],
           ),
 
-          const SizedBox(height: 22),
+          const SizedBox(height: 10),
+
+          InkWell(
+            onTap: widget.onChangeCity,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  color: Colors.white,
+                  size: 16,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    schedule.city,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 18),
 
           // Next prayer and countdown
           Row(
@@ -186,7 +148,7 @@ class _PrayerTimeCardState extends State<PrayerTimeCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _getNextPrayerLabel(),
+                      nextPrayer?.name ?? 'Belum tersedia',
                       style: const TextStyle(
                         fontFamily: 'PlusJakartaSans',
                         fontSize: 25,
@@ -196,7 +158,8 @@ class _PrayerTimeCardState extends State<PrayerTimeCard> {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      'Pukul ${_getNextPrayerSchedule()}',
+                      'Pukul ${nextPrayer?.time ?? '--:--'} '
+                      '${schedule.timeZoneLabel}',
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
@@ -213,15 +176,13 @@ class _PrayerTimeCardState extends State<PrayerTimeCard> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    _formatCountdown(),
+                    _formatCountdown(next?.remaining),
                     style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
-                      fontFeatures: [
-                        FontFeature.tabularFigures(),
-                      ],
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -241,16 +202,13 @@ class _PrayerTimeCardState extends State<PrayerTimeCard> {
           const SizedBox(height: 22),
 
           // Schedule divider
-          Container(
-            height: 1,
-            color: Colors.white.withValues(alpha: 0.15),
-          ),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.15)),
 
           const SizedBox(height: 18),
 
           // Five prayer schedules
           Row(
-            children: widget.schedule.map((prayer) {
+            children: schedule.prayers.map((prayer) {
               final isNext = nextPrayer?.name == prayer.name;
 
               return Expanded(
@@ -261,26 +219,20 @@ class _PrayerTimeCardState extends State<PrayerTimeCard> {
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 10,
-                        fontWeight: isNext
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                        color: isNext
-                            ? AppColors.softGold
-                            : Colors.white,
+                        fontWeight: isNext ? FontWeight.w700 : FontWeight.w400,
+                        color: isNext ? AppColors.softGold : Colors.white,
                       ),
                     ),
 
                     const SizedBox(height: 7),
 
                     Text(
-                      prayer.time,
+                      prayer.time ?? '--:--',
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: isNext
-                            ? AppColors.softGold
-                            : AppColors.sage,
+                        color: isNext ? AppColors.softGold : AppColors.sage,
                       ),
                     ),
 
@@ -291,9 +243,7 @@ class _PrayerTimeCardState extends State<PrayerTimeCard> {
                       width: isNext ? 20 : 4,
                       height: 3,
                       decoration: BoxDecoration(
-                        color: isNext
-                            ? AppColors.softGold
-                            : Colors.transparent,
+                        color: isNext ? AppColors.softGold : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
@@ -302,40 +252,6 @@ class _PrayerTimeCardState extends State<PrayerTimeCard> {
               );
             }).toList(),
           ),
-
-          if (widget.isPreview) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 7,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: AppColors.softGold,
-                    size: 14,
-                  ),
-                  SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      'Preview • Jadwal belum terhubung ke lokasi',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 9,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );

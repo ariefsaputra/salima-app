@@ -1,52 +1,43 @@
-import 'dart:convert';
-
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/api_client.dart';
+import '../../data/models/city.dart';
 import '../../data/models/prayer_schedule.dart';
+import '../../data/repositories/prayer_repository.dart';
 
-const String prayerApiUrl =
-    'https://api.myquran.com/v3/sholat/jadwal/'
-    'eda80a3d5b344bc40f3bc04f65b7a357/today'
-    '?tz=Asia%2FJakarta';
+/// Sumber waktu sekarang; di-override pada test.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-final dioProvider = Provider<Dio>((ref) {
-  return Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 15),
-      headers: {
-        'Accept': 'application/json',
-      },
-    ),
-  );
+final prayerRepositoryProvider = Provider<PrayerRepository>((ref) {
+  return PrayerRepository(ref.watch(apiClientProvider));
 });
 
-final todayPrayerScheduleProvider =
-FutureProvider<PrayerSchedule>((ref) async {
-  final dio = ref.watch(dioProvider);
+final cityListProvider = FutureProvider<List<City>>((ref) {
+  return ref.watch(prayerRepositoryProvider).getCities();
+});
 
-  try {
-    final response = await dio.get(prayerApiUrl);
+final selectedCityProvider = AsyncNotifierProvider<SelectedCityNotifier, City?>(
+  SelectedCityNotifier.new,
+);
 
-    final Map<String, dynamic> json;
+class SelectedCityNotifier extends AsyncNotifier<City?> {
+  @override
+  Future<City?> build() =>
+      ref.watch(prayerRepositoryProvider).getSelectedCity();
 
-    if (response.data is String) {
-      json = Map<String, dynamic>.from(
-        jsonDecode(response.data) as Map,
-      );
-    } else {
-      json = Map<String, dynamic>.from(response.data as Map);
-    }
-
-    return PrayerSchedule.fromJson(json);
-  } on DioException catch (error) {
-    throw Exception(
-      error.response?.statusMessage ??
-          error.message ??
-          'Tidak dapat terhubung ke server.',
-    );
-  } on FormatException catch (error) {
-    throw Exception(error.message);
+  Future<void> select(City city) async {
+    await ref.read(prayerRepositoryProvider).saveSelectedCity(city);
+    state = AsyncData(city);
   }
+}
+
+/// Null berarti pengguna belum memilih kota.
+final todayPrayerScheduleProvider = FutureProvider<PrayerSchedule?>((
+  ref,
+) async {
+  final repository = ref.watch(prayerRepositoryProvider);
+  final clock = ref.watch(clockProvider);
+  final city = await ref.watch(selectedCityProvider.future);
+
+  return city == null ? null : repository.getSchedule(city.id, clock());
 });
