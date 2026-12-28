@@ -7,29 +7,28 @@ final lastReadRepositoryProvider = Provider<LastReadRepository>((ref) {
   return LastReadRepository();
 });
 
-final lastReadProvider = FutureProvider<LastRead?>((ref) async {
-  final repository = ref.watch(lastReadRepositoryProvider);
-  return repository.getLastRead();
-});
+final lastReadProvider = AsyncNotifierProvider<LastReadNotifier, LastRead?>(
+  LastReadNotifier.new,
+);
 
-/// Dipanggil oleh Quran Reader setiap kali posisi bacaan berubah.
-Future<void> saveLastRead(
-    WidgetRef ref, {
-      required int surahNumber,
-      required int ayahNumber,
-      required String surahName,
-    }) async {
-  final repository = ref.read(lastReadRepositoryProvider);
+class LastReadNotifier extends AsyncNotifier<LastRead?> {
+  @override
+  Future<LastRead?> build() =>
+      ref.watch(lastReadRepositoryProvider).getLastRead();
 
-  final lastRead = LastRead(
-    surahNumber: surahNumber,
-    ayahNumber: ayahNumber,
-    surahName: surahName,
-    updatedAt: DateTime.now(),
-  );
+  Future<void> save({
+    required int surahNumber,
+    required int ayahNumber,
+    required String surahName,
+  }) async {
+    final lastRead = LastRead(
+      surahNumber: surahNumber,
+      ayahNumber: ayahNumber,
+      surahName: surahName,
+      updatedAt: DateTime.now(),
+    );
 
-  await repository.saveLastRead(lastRead);
-
-  // Memperbarui data yang ditampilkan di Home.
-  ref.invalidate(lastReadProvider);
+    await ref.read(lastReadRepositoryProvider).saveLastRead(lastRead);
+    state = AsyncData(lastRead);
+  }
 }

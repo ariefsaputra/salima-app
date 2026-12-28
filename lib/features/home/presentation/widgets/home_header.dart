@@ -1,10 +1,32 @@
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../prayer/presentation/screens/city_picker_screen.dart';
 
-class HomeHeader extends StatelessWidget {
+class HomeHeader extends StatefulWidget {
   const HomeHeader({super.key});
+
+  @override
+  State<HomeHeader> createState() => _HomeHeaderState();
+}
+
+class _HomeHeaderState extends State<HomeHeader> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Agar tanggal dan salam tidak basi selama aplikasi tetap terbuka.
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   String _getGreeting() {
     final hour = DateTime.now().hour;
@@ -74,17 +96,17 @@ class HomeHeader extends StatelessWidget {
               ),
             ),
 
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: AppColors.border,
+            IconButton.outlined(
+              tooltip: 'Pilih kota',
+              onPressed: () => CityPickerScreen.open(context),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: AppColors.border),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Icon(
+              icon: const Icon(
                 Icons.settings_outlined,
                 color: AppColors.forestGreen,
                 size: 21,

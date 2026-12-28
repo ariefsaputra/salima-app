@@ -1,10 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../quran/data/models/last_read.dart';
 import '../../../quran/presentation/providers/last_read_provider.dart';
-import '../../../quran/presentation/screens/surah_list_screen.dart';
+import '../../../quran/presentation/screens/surah_detail_screen.dart';
 
 class LastReadCard extends ConsumerWidget {
   const LastReadCard({super.key});
@@ -27,9 +26,7 @@ class LastReadCard extends ConsumerWidget {
         child: lastReadAsync.when(
           loading: () => const SizedBox(
             height: 70,
-            child: Center(
-              child: CircularProgressIndicator(),
-            ),
+            child: Center(child: CircularProgressIndicator()),
           ),
           error: (error, stackTrace) => _buildError(ref),
           data: (lastRead) {
@@ -48,10 +45,12 @@ class LastReadCard extends ConsumerWidget {
   Widget _buildEmpty(BuildContext context) {
     return InkWell(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const SurahListScreen(),
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const SurahDetailScreen(
+              surahNumber: 1,
+              surahName: 'Al-Fatihah',
+            ),
           ),
         );
       },
@@ -66,40 +65,35 @@ class LastReadCard extends ConsumerWidget {
               children: [
                 Text(
                   'Mulai Baca dari Awal',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
                 SizedBox(height: 5),
                 Text(
                   'Mulai perjalanan tilawahmu dari Surah Al-Fatihah.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
+                  style: TextStyle(fontSize: 12, height: 1.5),
                 ),
               ],
             ),
           ),
-          const Icon(
-            Icons.arrow_forward_ios_rounded,
-            size: 16,
-          ),
+          const Icon(Icons.arrow_forward_ios_rounded, size: 16),
         ],
       ),
     );
   }
 
   // Sudah ada riwayat bacaan
-  Widget _buildLastRead(
-      BuildContext context,
-      LastRead lastRead,
-      ) {
+  Widget _buildLastRead(BuildContext context, LastRead lastRead) {
     return InkWell(
       onTap: () {
-        // Navigasi ke Quran Reader akan dihubungkan
-        // pada tahap implementasi Mushaf Reader.
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SurahDetailScreen(
+              surahNumber: lastRead.surahNumber,
+              surahName: lastRead.surahName,
+              initialAyah: lastRead.ayahNumber,
+            ),
+          ),
+        );
       },
       borderRadius: BorderRadius.circular(16),
       child: Row(
@@ -112,10 +106,7 @@ class LastReadCard extends ConsumerWidget {
               children: [
                 const Text(
                   'Terakhir Dibaca',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 const SizedBox(height: 5),
                 Text(
@@ -128,16 +119,13 @@ class LastReadCard extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text(
                   'Surah ${lastRead.surahNumber} • '
-                      'Ayat ${lastRead.ayahNumber}',
+                  'Ayat ${lastRead.ayahNumber}',
                   style: const TextStyle(fontSize: 12),
                 ),
               ],
             ),
           ),
-          const Icon(
-            Icons.arrow_forward_ios_rounded,
-            size: 16,
-          ),
+          const Icon(Icons.arrow_forward_ios_rounded, size: 16),
         ],
       ),
     );
@@ -146,9 +134,7 @@ class LastReadCard extends ConsumerWidget {
   Widget _buildError(WidgetRef ref) {
     return Row(
       children: [
-        const Expanded(
-          child: Text('Tidak dapat membaca progres bacaan.'),
-        ),
+        const Expanded(child: Text('Tidak dapat membaca progres bacaan.')),
         IconButton(
           onPressed: () {
             ref.invalidate(lastReadProvider);
@@ -169,11 +155,7 @@ class LastReadCard extends ConsumerWidget {
         color: primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Icon(
-        Icons.menu_book_rounded,
-        color: primary,
-        size: 26,
-      ),
+      child: Icon(Icons.menu_book_rounded, color: primary, size: 26),
     );
   }
 }
